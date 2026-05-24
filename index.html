@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meet Digital X-Ray Services — Billing</title>
+
+  <!-- Icons & Fonts -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ══ TOP NAV ══════════════════════════════════════════════════ -->
+<nav class="topnav no-print">
+  <a class="topnav-brand" href="#">
+     <div class="topnav-logo">
+      <href="dashboard.html">
+  <img src="logo.png" alt="Logo">
+</div>
+    <!-- <div class="topnav-logo"><i class="fas fa-x-ray"></i></div> -->
+    <div>
+      <div class="topnav-title">Meet Digital X-Ray Services</div>
+      <div class="topnav-sub">Billing & Management System</div>
+    </div>
+  </a>
+  <div class="topnav-actions">
+    <button class="topnav-btn" onclick="exportData()"><i class="fas fa-download"></i> Backup</button>
+    <button class="topnav-btn" onclick="importData()"><i class="fas fa-upload"></i> Restore</button>
+    <button class="topnav-btn accent" onclick="openNewBill()"><i class="fas fa-plus"></i> New Bill</button>
+    <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="handleImport(event)">
+  </div>
+</nav>
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════════════ -->
+<aside class="sidebar no-print" id="sidebar">
+  <div class="sidebar-section">
+    <div class="sidebar-label">Main</div>
+    <button class="nav-link active" id="nav-dashboard" onclick="navigate('dashboard')">
+      <i class="fas fa-chart-pie"></i> <span class="nav-text">Dashboard</span>
+    </button>
+    <button class="nav-link" id="nav-bills" onclick="navigate('bills')">
+      <i class="fas fa-receipt"></i> <span class="nav-text">All Bills</span>
+    </button>
+    <button class="nav-link" id="nav-customers" onclick="navigate('customers')">
+      <i class="fas fa-user-injured"></i> <span class="nav-text">Patients</span>
+    </button>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-label">Reports</div>
+    <button class="nav-link" id="nav-reports" onclick="navigate('reports')">
+      <i class="fas fa-chart-bar"></i> <span class="nav-text">Profit & Loss</span>
+    </button>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-label">Admin</div>
+    <button class="nav-link" id="nav-services" onclick="navigate('services')">
+      <i class="fas fa-procedures"></i> <span class="nav-text">Services</span>
+    </button>
+    <button class="nav-link" id="nav-signatures" onclick="navigate('signatures')">
+      <i class="fas fa-signature"></i> <span class="nav-text">Signatures</span>
+    </button>
+    <button class="nav-link" id="nav-settings" onclick="navigate('settings')">
+      <i class="fas fa-cog"></i> <span class="nav-text">Settings</span>
+    </button>
+  </div>
+
+  <!-- Quick stats -->
+  <div class="sidebar-stats">
+    <div class="sidebar-stats-title">Quick Stats</div>
+    <div class="stat-row"><span>Total Bills</span><span id="statBills">0</span></div>
+    <div class="stat-row"><span>Today</span><span id="statToday">0</span></div>
+    <div class="stat-row"><span>Revenue</span><span id="statRevenue">₹0</span></div>
+    <div class="stat-row"><span>Profit</span><span id="statProfit">₹0</span></div>
+  </div>
+
+  <!-- Theme Toggle -->
+  <div class="sidebar-theme-toggle">
+    <button class="btn btn-outline w-full" onclick="toggleDark()" title="Toggle Dark/Light Mode">
+      <i class="fas fa-moon"></i> <span class="nav-text">Dark Mode</span>
+    </button>
+  </div>
+
+  <!-- Resize Handle -->
+  <div class="sidebar-resizer" id="sidebarResizer"></div>
+</aside>
+
+<!-- ══ MAIN CONTENT ═════════════════════════════════════════════ -->
+<main class="main" id="mainContent">
+  <!-- Content injected by JS -->
+</main>
+
+<!-- ══ THEME FAB ════════════════════════════════════════════════ -->
+<div class="theme-fab no-print" style="display:none;">
+  <div class="theme-fab-panel" id="themeFabPanel">
+    <h6>Theme Color</h6>
+    <div class="theme-dots"></div>
+    <button class="btn btn-outline btn-sm w-full" onclick="toggleDark()">
+      <i class="fas fa-moon"></i> <span id="darkLabel">Dark Mode</span>
+    </button>
+  </div>
+  <button class="theme-fab-btn" onclick="toggleThemeFab()"><i class="fas fa-palette"></i></button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODALS
+══════════════════════════════════════════════════════════════ -->
+
+<!-- Create / Edit Bill Modal -->
+<div class="modal-overlay" id="billModal">
+  <div class="modal-box modal-xl">
+    <div class="modal-header">
+      <h5 id="billModalTitle"><i class="fas fa-receipt"></i> Create New Bill</h5>
+      <button class="modal-close" onclick="closeModal('billModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">Invoice Number</label>
+          <div class="input-group">
+            <span class="input-group-text">MDX</span>
+            <input type="text" class="form-control" id="invoiceNumber" readonly>
+          </div>
+          <div class="form-text">Format: MDX + YYMMDD + Seq (auto-generated)</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" class="form-control" id="billDate" required>
+        </div>
+      </div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">Patient Name *</label>
+          <input type="text" class="form-control" id="customerName" placeholder="Full name" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number *</label>
+          <input type="tel" class="form-control" id="customerPhone" placeholder="10-digit mobile" required>
+        </div>
+      </div>
+
+      <div class="form-row cols-4">
+        <div class="form-group">
+          <label class="form-label">Age</label>
+          <input type="number" class="form-control" id="patientAge" min="0" max="120">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select class="form-select" id="patientGender">
+            <option value="">Select</option>
+            <option>Male</option><option>Female</option><option>Other</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column: span 2;">
+          <label class="form-label">Hospital / Doctor *</label>
+          <select class="form-select" id="hospitalDoctor" required onchange="handleHospitalChange()">
+            <option value="">Select Hospital/Doctor</option>
+          </select>
+          <input type="text" class="form-control mt-4" id="customHospitalDoctor" placeholder="Enter name" style="display:none; margin-top:6px;">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Patient Address</label>
+        <textarea class="form-control" id="customerAddress" rows="2" placeholder="Full address (optional)"></textarea>
+      </div>
+
+      <!-- Services -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <h6><i class="fas fa-procedures"></i> X-Ray Services</h6>
+          <button class="btn btn-primary btn-sm" type="button" onclick="addServiceRow()">
+            <i class="fas fa-plus"></i> Add Service
+          </button>
+        </div>
+        <div class="card-body" id="servicesContainer"></div>
+      </div>
+
+      <!-- Totals row -->
+      <div class="form-row cols-4">
+        <div class="form-group">
+          <label class="form-label">Discount (₹)</label>
+          <input type="number" class="form-control" id="discount" min="0" oninput="calculateTotal()" placeholder="₹ Amount" title="Enter discount amount">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tax (%)</label>
+          <input type="number" class="form-control" id="tax" min="0" oninput="calculateTotal()" placeholder="% Rate" title="Enter tax percentage">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Advance Paid (₹)</label>
+          <input type="number" class="form-control" id="advance" min="0" oninput="calculateTotal()" placeholder="₹ Amount" title="Enter advance payment amount">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Method</label>
+          <select class="form-select" id="paymentMethod">
+            <option value="">Select</option>
+            <option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="totals-box">
+        <div class="totals-row"><label>Subtotal</label><span>₹<span id="subtotal"></span></span></div>
+        <div class="totals-row"><label>Discount</label><span>- ₹<span id="discountDisplay"></span></span></div>
+        <div class="totals-row"><label>Tax</label><span>+ ₹<span id="taxAmount"></span></span></div>
+        <div class="totals-row total-final"><label>Total</label><span>₹<span id="totalAmount"></span></span></div>
+        <div class="totals-row"><label>Advance Paid</label><span>- ₹<span id="advanceDisplay"></span></span></div>
+        <div class="totals-row"><label>Balance Due</label><span>₹<span id="balanceDue"></span></span></div>
+      </div>
+
+      <div class="form-group" style="margin-top:16px;">
+        <label class="form-label">Doctor's Referral / Notes</label>
+        <textarea class="form-control" id="notes" rows="2" placeholder="Referring doctor, special notes..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Signature for Bill</label>
+        <select class="form-select" id="billSignature">
+          <option value="">No Signature</option>
+        </select>
+      </div>
+
+      <input type="hidden" id="billId">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('billModal')">Cancel</button>
+      <button class="btn btn-outline" onclick="resetBillForm()"><i class="fas fa-undo"></i> Reset</button>
+      <button class="btn btn-primary" onclick="previewBill()"><i class="fas fa-eye"></i> Preview</button>
+      <button class="btn btn-success" onclick="saveBill()"><i class="fas fa-save"></i> Save Bill</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bill Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal-box modal-xl">
+    <div class="modal-header">
+      <h5><i class="fas fa-file-invoice"></i> Bill Preview</h5>
+      <button class="modal-close" onclick="closeModal('previewModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="display:grid; grid-template-columns: 1fr 300px; gap:20px;">
+      <div id="billToPrint"></div>
+      <div>
+        <!-- Signature panel -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-header"><h6><i class="fas fa-signature"></i> Signature</h6></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Saved Signature</label>
+              <select class="form-select" id="previewSignatureSelect" onchange="updatePreviewSignature()">
+                <option value="">None</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Or Draw</label>
+              <div class="sig-canvas-wrap">
+                <canvas id="previewSignatureCanvas"></canvas>
+              </div>
+              <div class="flex gap-6" style="margin-top:8px;">
+                <button class="btn btn-danger btn-sm" onclick="clearPreviewSignature()"><i class="fas fa-eraser"></i></button>
+                <button class="btn btn-secondary btn-sm" onclick="undoPreviewSignature()"><i class="fas fa-undo"></i></button>
+                <button class="btn btn-primary btn-sm" onclick="useDrawnSignature()">Use This</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Name</label>
+              <input type="text" class="form-control" id="previewSignatureName" placeholder="e.g., Dr. Radiologist">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Designation</label>
+              <input type="text" class="form-control" id="previewSignatureDesignation" placeholder="e.g., Radiologist">
+            </div>
+          </div>
+        </div>
+        <!-- QR / UPI Panel -->
+        <div class="qr-panel">
+          <div class="flex-between mb-8">
+            <strong style="font-size:13px;"><i class="fas fa-qrcode"></i> UPI Payment QR</strong>
+          </div>
+          <div class="form-group">
+            <select class="form-select" id="qrAmountSelect" onchange="updateQRCode()">
+              <option value="total">Total Amount</option>
+              <option value="balance">Balance Due</option>
+              <option value="custom">Custom Amount</option>
+            </select>
+            <input type="number" class="form-control" id="qrCustomAmount" placeholder="Enter amount" style="display:none;margin-top:6px;" oninput="updateQRCode()">
+          </div>
+          <div class="qr-code-wrap"><div id="qrCodeImage"></div></div>
+          <div class="qr-info">
+            <i class="fas fa-info-circle"></i> UPI: <strong id="displayUpiId">Not set</strong><br>
+            Payee: <span id="displayPayeeName"></span>
+          </div>
+          <button class="btn btn-outline btn-sm w-full" style="margin-top:8px;" onclick="copyUPILink()">
+            <i class="fas fa-copy"></i> Copy UPI Link
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('previewModal')">Close</button>
+      <button class="btn btn-primary" onclick="printBill()"><i class="fas fa-print"></i> Print</button>
+      <button class="btn btn-success" onclick="downloadBillPDF()"><i class="fas fa-download"></i> PDF</button>
+      <button class="btn btn-info" onclick="sendBillToCustomer()"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- Service Manager Modal -->
+<div class="modal-overlay" id="serviceModal">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h5 id="serviceModalTitle"><i class="fas fa-plus"></i> Add Service</h5>
+      <button class="modal-close" onclick="closeModal('serviceModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Service Name *</label>
+        <input type="text" class="form-control" id="svcName" placeholder="e.g. X-RAY CHEST PA VIEW">
+      </div>
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">Price (₹) *</label>
+          <input type="number" class="form-control" id="svcPrice" min="0" value="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cost (₹)</label>
+          <input type="number" class="form-control" id="svcCost" min="0" value="0">
+        </div>
+      </div>
+      <input type="hidden" id="svcId">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('serviceModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveService()">Save Service</button>
+    </div>
+  </div>
+</div>
+
+<!-- Signature Manager Modal -->
+<div class="modal-overlay" id="signatureModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h5><i class="fas fa-signature"></i> Signature Manager</h5>
+      <button class="modal-close" onclick="closeModal('signatureModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row cols-2" style="align-items:start;">
+        <div>
+          <div class="form-group">
+            <label class="form-label">Draw Signature</label>
+            <div class="sig-canvas-wrap"><canvas id="signatureCanvas"></canvas></div>
+            <div class="flex gap-6" style="margin-top:8px;">
+              <button class="btn btn-danger btn-sm" onclick="clearSignature()"><i class="fas fa-eraser"></i> Clear</button>
+              <button class="btn btn-secondary btn-sm" onclick="undoSignature()"><i class="fas fa-undo"></i> Undo</button>
+            </div>
+          </div>
+          <div class="form-row cols-2">
+            <div class="form-group">
+              <label class="form-label">Name *</label>
+              <input type="text" class="form-control" id="signatureName" placeholder="e.g. Dr. Meet">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Designation</label>
+              <input type="text" class="form-control" id="signatureDesignation" placeholder="e.g. Radiologist">
+            </div>
+          </div>
+          <button class="btn btn-primary w-full" onclick="saveSignature()"><i class="fas fa-save"></i> Save Signature</button>
+          <div class="divider"></div>
+          <div class="form-group">
+            <label class="form-label">Or Upload Image</label>
+            <input type="file" class="form-control" id="signatureUpload" accept="image/*" onchange="previewUploadedSig(event)">
+          </div>
+          <div id="uploadSigPreview" style="display:none; margin-bottom:8px;">
+            <img id="uploadSigImg" style="max-width:100%;max-height:80px;border:1px solid var(--border);border-radius:6px;">
+          </div>
+          <div class="form-row cols-2">
+            <div class="form-group">
+              <label class="form-label">Upload Name *</label>
+              <input type="text" class="form-control" id="uploadSignatureName" placeholder="Name">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Designation</label>
+              <input type="text" class="form-control" id="uploadSignatureDesignation" placeholder="Designation">
+            </div>
+          </div>
+          <button class="btn btn-success w-full" onclick="uploadSignature()"><i class="fas fa-upload"></i> Upload & Save</button>
+        </div>
+        <div>
+          <label class="form-label">Saved Signatures</label>
+          <div id="signaturesList"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('signatureModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Patient Add/Edit Modal -->
+<div class="modal-overlay" id="patientModal">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h5 id="patientModalTitle"><i class="fas fa-user-plus"></i> Add Patient</h5>
+      <button class="modal-close" onclick="closeModal('patientModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">Name *</label>
+          <input type="text" class="form-control" id="ptName">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone *</label>
+          <input type="tel" class="form-control" id="ptPhone">
+        </div>
+      </div>
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">Age</label>
+          <input type="number" class="form-control" id="ptAge" min="0" max="120">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select class="form-select" id="ptGender">
+            <option value="">Select</option>
+            <option>Male</option><option>Female</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <textarea class="form-control" id="ptAddress" rows="2"></textarea>
+      </div>
+      <input type="hidden" id="ptId">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('patientModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePatient()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════════ -->
+<script>
+/* ── DATA ─────────────────────────────────────────────────────── */
+let bills      = JSON.parse(localStorage.getItem('meetBills'))      || [];
+let customers  = JSON.parse(localStorage.getItem('meetCustomers'))  || [];
+let signatures = JSON.parse(localStorage.getItem('meetSignatures')) || [];
+let hospitals  = JSON.parse(localStorage.getItem('meetHospitals'))  || [
+  "SHAURYA HOSPITAL","Agam hospital","KRISHNA GENERAL HOSPITAL","Aarogyam Orthopedic & Women's Hospital"
+];
+let services   = JSON.parse(localStorage.getItem('meetServices'))   || [
+  {id:'1',name:"X-RAY CHEST PA VIEW",price:0,cost:0},
+  {id:'2',name:"X-RAY ABDOMEN AP VIEW",price:0,cost:0},
+  {id:'3',name:"X-RAY SKULL AP & LAT",price:0,cost:0},
+  {id:'4',name:"X-RAY PELVIS AP VIEW",price:0,cost:0},
+  {id:'5',name:"X-RAY C-SPINE AP & LAT",price:0,cost:0},
+  {id:'6',name:"X-RAY L-SPINE AP & LAT",price:0,cost:0},
+  {id:'7',name:"X-RAY KNEE AP & LAT",price:0,cost:0},
+  {id:'8',name:"X-RAY SHOULDER AP VIEW",price:0,cost:0},
+  {id:'9',name:"X-RAY WRIST AP & LAT",price:0,cost:0},
+  {id:'10',name:"X-RAY ANKLE AP & LAT",price:0,cost:0},
+  {id:'11',name:"X-RAY FOOT AP & LAT",price:0,cost:0},
+  {id:'12',name:"X-RAY HAND AP & LAT",price:0,cost:0},
+  {id:'13',name:"X-RAY ELBOW AP & LAT",price:0,cost:0},
+  {id:'14',name:"X-RAY HIP AP VIEW",price:0,cost:0},
+  {id:'15',name:"X-RAY RIBS AP VIEW",price:0,cost:0},
+  {id:'16',name:"Other X-Ray Service",price:0,cost:0}
+];
+let settings   = JSON.parse(localStorage.getItem('meetSettings'))   || {
+  businessName:    "Meet Digital X-Ray Services",
+  businessPhone:   "+91 75672 62177",
+  businessEmail:   "meetdigitalxrayservice@gmail.com",
+  businessAddress: "Nr.Hathi Baug, Nava Bazar, Karjan Dist.Vadodara-391240",
+  gstNumber:       "",
+  taxRate:         0,
+  footerNote:      "For any queries, please contact us. Thank you!",
+  terms:           "1. Reports will be available after 2 hours.\n2. Digital reports sent via WhatsApp/Email.\n3. Original films must be collected within 7 days.\n4. Please bring this bill for report collection.",
+  upiId:           "",
+  payeeName:       "Meet Digital X-Ray Services"
+};
+
+let currentBill       = null;
+let signaturePad      = null;
+let previewSigPad     = null;
+let currentSection    = 'dashboard';
+let isDark            = localStorage.getItem('meetDark') === 'true';
+
+/* ── INIT ─────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  applyTheme();
+  if (isDark) document.body.classList.add('dark');
+  navigate('dashboard');
+  updateHospitalDropdown();
+  loadSignaturesIntoSelect();
+  loadSignaturesIntoPreviewSelect();
+  updateSidebarStats();
+});
+
+/* ── NAVIGATION ───────────────────────────────────────────────── */
+function navigate(section) {
+  currentSection = section;
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  const navEl = document.getElementById(`nav-${section}`);
+  if (navEl) navEl.classList.add('active');
+
+  const main = document.getElementById('mainContent');
+  main.className = 'main fade-up';
+  setTimeout(() => main.classList.remove('fade-up'), 400);
+
+  switch(section) {
+    case 'dashboard':  renderDashboard();  break;
+    case 'bills':      renderBills();      break;
+    case 'customers':  renderCustomers();  break;
+    case 'reports':    renderReports();    break;
+    case 'services':   renderServices();   break;
+    case 'signatures': renderSignaturePage(); break;
+    case 'settings':   renderSettings();   break;
+  }
+}
+
+/* ── DASHBOARD ────────────────────────────────────────────────── */
+function renderDashboard() {
+  const today = new Date().toISOString().split('T')[0];
+  const totalRevenue  = bills.reduce((s,b) => s + b.total, 0);
+  const todayRevenue  = bills.filter(b => b.date === today).reduce((s,b) => s + b.total, 0);
+  const thisMonth     = new Date().toISOString().substr(0,7);
+  const monthRevenue  = bills.filter(b => b.date.startsWith(thisMonth)).reduce((s,b) => s + b.total, 0);
+  const totalProfit   = bills.reduce((s,b) => s + (b.profit || b.total * 0.4), 0);
+
+  const recent = [...bills].reverse().slice(0, 8);
+
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-subtitle">Welcome back — here's today's overview</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="openNewBill()"><i class="fas fa-plus"></i> New Bill</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <i class="fas fa-receipt stat-icon"></i>
+        <div class="stat-value">${bills.length}</div>
+        <div class="stat-label">Total Bills</div>
+      </div>
+      <div class="stat-card green">
+        <i class="fas fa-rupee-sign stat-icon"></i>
+        <div class="stat-value">₹${fmt(totalRevenue)}</div>
+        <div class="stat-label">Total Revenue</div>
+      </div>
+      <div class="stat-card amber">
+        <i class="fas fa-calendar-day stat-icon"></i>
+        <div class="stat-value">₹${fmt(todayRevenue)}</div>
+        <div class="stat-label">Today's Revenue</div>
+      </div>
+      <div class="stat-card purple">
+        <i class="fas fa-chart-line stat-icon"></i>
+        <div class="stat-value">₹${fmt(Math.round(totalProfit))}</div>
+        <div class="stat-label">Total Profit</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h6><i class="fas fa-clock"></i> Recent Bills</h6>
+        <button class="btn btn-primary btn-sm" onclick="navigate('bills')">View All</button>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Invoice</th><th>Date</th><th>Patient</th><th>Hospital/Doctor</th><th>Services</th><th>Amount</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody>
+              ${recent.length ? recent.map(bill => billRow(bill, true)).join('') : '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-3);">No bills yet — create your first bill!</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+  updateSidebarStats();
+}
+
+/* ── ALL BILLS ────────────────────────────────────────────────── */
+function renderBills() {
+  const sorted = [...bills].reverse();
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">All Bills</div>
+        <div class="page-subtitle">${bills.length} total bills</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline" onclick="toggleFilter()"><i class="fas fa-filter"></i> Filter</button>
+        <button class="btn btn-success" onclick="exportExcel()"><i class="fas fa-file-excel"></i> Excel</button>
+        <button class="btn btn-primary" onclick="openNewBill()"><i class="fas fa-plus"></i> New Bill</button>
+      </div>
+    </div>
+
+    <div class="filter-bar" id="filterBar">
+      <div class="filter-grid">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">From Date</label>
+          <input type="date" class="form-control" id="filterFrom">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">To Date</label>
+          <input type="date" class="form-control" id="filterTo">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label class="form-label">Status</label>
+          <select class="form-select" id="filterStatus">
+            <option value="">All</option>
+            <option value="paid">Paid</option>
+            <option value="pending">Pending</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:8px;">
+          <button class="btn btn-primary" onclick="applyFilter()"><i class="fas fa-search"></i> Apply</button>
+          <button class="btn btn-outline" onclick="clearFilter()">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body" style="padding:0;">
+        <div class="table-wrap">
+          <table id="billsTable">
+            <thead><tr>
+              <th>Invoice</th><th>Date</th><th>Patient</th><th>Phone</th><th>Hospital/Doctor</th><th>Amount</th><th>Advance</th><th>Balance</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="billsBody">
+              ${sorted.length ? sorted.map(bill => billRowFull(bill)).join('') : '<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--text-3);">No bills found</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function billRow(bill, dashboard = false) {
+  const svcList = bill.services.slice(0,2).map(s => s.customName || s.name).join(', ');
+  const isPaid  = bill.balance <= 0;
+  return `<tr>
+    <td class="td-invoice">${bill.invoiceNumber}</td>
+    <td>${bill.date}</td>
+    <td><strong>${bill.customerName}</strong></td>
+    ${!dashboard ? `<td>${bill.customerPhone}</td>` : ''}
+    <td>${bill.hospitalDoctor || '—'}</td>
+    ${!dashboard ? '' : `<td class="text-sm text-muted">${svcList}${bill.services.length > 2 ? '…' : ''}</td>`}
+    <td class="td-mono">₹${fmt(bill.total)}</td>
+    <td><span class="badge ${isPaid ? 'badge-success' : 'badge-warning'}">${isPaid ? 'Paid' : 'Pending'}</span></td>
+    <td>
+      <button class="btn btn-info btn-xs" onclick="showPreview('${bill.id}')" title="View & Print"><i class="fas fa-print"></i></button>
+      <button class="btn btn-warning btn-xs" onclick="showEditBill('${bill.id}')" title="Edit"><i class="fas fa-edit"></i></button>
+      <button class="btn btn-info btn-xs" onclick="sendBillToCustomerById('${bill.id}')" title="WhatsApp"><i class="fab fa-whatsapp"></i></button>
+    </td>
+  </tr>`;
+}
+
+function billRowFull(bill) {
+  const isPaid = bill.balance <= 0;
+  return `<tr>
+    <td class="td-invoice">${bill.invoiceNumber}</td>
+    <td>${bill.date}</td>
+    <td><strong>${bill.customerName}</strong></td>
+    <td>${bill.customerPhone}</td>
+    <td>${bill.hospitalDoctor || '—'}</td>
+    <td class="td-mono">₹${fmt(bill.total)}</td>
+    <td class="td-mono">₹${fmt(bill.advance)}</td>
+    <td class="td-mono ${bill.balance > 0 ? 'text-danger' : 'text-success'}">₹${fmt(bill.balance)}</td>
+    <td><span class="badge ${isPaid ? 'badge-success' : 'badge-warning'}">${isPaid ? 'Paid' : 'Pending'}</span></td>
+    <td>
+      <button class="btn btn-info btn-xs" onclick="showPreview('${bill.id}')" title="View & Print"><i class="fas fa-print"></i></button>
+      <button class="btn btn-warning btn-xs" onclick="showEditBill('${bill.id}')" title="Edit"><i class="fas fa-edit"></i></button>
+      <button class="btn btn-success btn-xs" onclick="sendBillToCustomerById('${bill.id}')" title="WhatsApp"><i class="fab fa-whatsapp"></i></button>
+      <button class="btn btn-danger btn-xs" onclick="deleteBill('${bill.id}')" title="Delete"><i class="fas fa-trash"></i></button>
+    </td>
+  </tr>`;
+}
+
+/* ── CUSTOMERS ────────────────────────────────────────────────── */
+function renderCustomers() {
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Patients</div>
+        <div class="page-subtitle">${customers.length} registered patients</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="openAddPatient()"><i class="fas fa-user-plus"></i> Add Patient</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:0;">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Phone</th><th>Age</th><th>Gender</th><th>Address</th><th>Bills</th><th>Total Spent</th><th>Actions</th></tr></thead>
+            <tbody id="customersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+  loadCustomersTable();
+}
+
+function loadCustomersTable() {
+  let html = '';
+  customers.forEach(c => {
+    const cBills = bills.filter(b => b.customerPhone === c.phone);
+    const total  = cBills.reduce((s,b) => s + b.total, 0);
+    html += `<tr>
+      <td><strong>${c.name}</strong></td>
+      <td>${c.phone}</td>
+      <td>${c.age || '—'}</td>
+      <td>${c.gender || '—'}</td>
+      <td class="text-sm">${c.address ? c.address.substring(0,35) + (c.address.length > 35 ? '…' : '') : '—'}</td>
+      <td>${cBills.length}</td>
+      <td class="td-mono">₹${fmt(total)}</td>
+      <td>
+        <button class="btn btn-info btn-xs" onclick="viewPatientBills('${c.id}')" title="Bills"><i class="fas fa-receipt"></i></button>
+        <button class="btn btn-danger btn-xs" onclick="deletePatient('${c.id}')" title="Delete"><i class="fas fa-trash"></i></button>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('customersBody').innerHTML = html || '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-3);">No patients yet</td></tr>';
+}
+
+function viewPatientBills(customerId) {
+  const c = customers.find(x => x.id === customerId);
+  if (!c) return;
+  const cBills = bills.filter(b => b.customerPhone === c.phone);
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div>
+        <button class="btn btn-outline btn-sm" onclick="navigate('customers')"><i class="fas fa-arrow-left"></i> Back</button>
+        <div class="page-title" style="margin-top:8px;">Bills for ${c.name}</div>
+        <div class="page-subtitle">${c.phone} · ${cBills.length} bills</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:0;">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Hospital/Doctor</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${cBills.length ? cBills.reverse().map(b => {
+                const isPaid = b.balance <= 0;
+                return `<tr>
+                  <td class="td-invoice">${b.invoiceNumber}</td>
+                  <td>${b.date}</td>
+                  <td>${b.hospitalDoctor || '—'}</td>
+                  <td class="td-mono">₹${fmt(b.total)}</td>
+                  <td><span class="badge ${isPaid ? 'badge-success' : 'badge-warning'}">${isPaid ? 'Paid' : 'Pending'}</span></td>
+                  <td><button class="btn btn-info btn-xs" onclick="showPreview('${b.id}')"><i class="fas fa-print"></i></button></td>
+                </tr>`;
+              }).join('') : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-3);">No bills</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ── SERVICES PAGE ────────────────────────────────────────────── */
+function renderServices() {
+  let totalRev = 0, totalCost = 0, totalProfit = 0;
+  services.forEach(s => { totalRev += s.price; totalCost += s.cost; totalProfit += (s.price - s.cost); });
+
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">X-Ray Services</div>
+        <div class="page-subtitle">${services.length} services configured</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="openAddService()"><i class="fas fa-plus"></i> Add Service</button>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 280px; gap:20px; align-items:start;">
+      <div class="card">
+        <div class="card-body" style="padding:0;">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Service Name</th><th>Price (₹)</th><th>Cost (₹)</th><th>Profit (₹)</th><th>Actions</th></tr></thead>
+              <tbody id="servicesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="serviceStats">
+        <div class="card-header"><h6><i class="fas fa-chart-pie"></i> Statistics</h6></div>
+        <div class="card-body">
+          <div class="stat-row"><span>Total Services</span><span class="fw-700">${services.length}</span></div>
+          <div class="divider"></div>
+          <div class="stat-row"><span>Total Price Potential</span><span class="fw-700 td-mono">₹${fmt(totalRev)}</span></div>
+          <div class="stat-row"><span>Total Cost</span><span class="fw-700 td-mono">₹${fmt(totalCost)}</span></div>
+          <div class="stat-row"><span>Total Profit Potential</span><span class="fw-700 td-mono text-success">₹${fmt(totalProfit)}</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+  loadServicesTable();
+}
+
+function loadServicesTable() {
+  let html = '';
+  services.forEach((s, i) => {
+    const profit = s.price - s.cost;
+    html += `<tr>
+      <td class="text-muted">${i+1}</td>
+      <td><strong>${s.name}</strong></td>
+      <td class="td-mono">₹${fmt(s.price)}</td>
+      <td class="td-mono">₹${fmt(s.cost)}</td>
+      <td class="td-mono ${profit >= 0 ? 'text-success' : 'text-danger'}">₹${fmt(profit)}</td>
+      <td>
+        <button class="btn btn-warning btn-xs" onclick="openEditService('${s.id}')"><i class="fas fa-edit"></i></button>
+        <button class="btn btn-danger btn-xs" onclick="deleteService('${s.id}')"><i class="fas fa-trash"></i></button>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('servicesBody').innerHTML = html || '<tr><td colspan="6" style="text-align:center;padding:24px;">No services</td></tr>';
+}
+
+/* ── REPORTS ──────────────────────────────────────────────────── */
+function renderReports() {
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div>
+        <div class="page-title">Profit & Loss Report</div>
+        <div class="page-subtitle">Revenue, cost and margin analysis</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-outline" onclick="renderReports(); showDailyReport()">Daily</button>
+        <button class="btn btn-outline" onclick="renderReports(); showMonthlyReport()">Monthly</button>
+        <button class="btn btn-success" onclick="exportExcel()"><i class="fas fa-file-excel"></i> Export</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <i class="fas fa-rupee-sign stat-icon"></i>
+        <div class="stat-value" id="rptRevenue">₹0</div>
+        <div class="stat-label">Total Revenue</div>
+      </div>
+      <div class="stat-card amber">
+        <i class="fas fa-coins stat-icon"></i>
+        <div class="stat-value" id="rptCost">₹0</div>
+        <div class="stat-label">Total Cost</div>
+      </div>
+      <div class="stat-card green">
+        <i class="fas fa-chart-line stat-icon"></i>
+        <div class="stat-value" id="rptProfit">₹0</div>
+        <div class="stat-label">Total Profit</div>
+      </div>
+      <div class="stat-card purple">
+        <i class="fas fa-percent stat-icon"></i>
+        <div class="stat-value" id="rptMargin">0%</div>
+        <div class="stat-label">Profit Margin</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h6><i class="fas fa-chart-bar"></i> Revenue Chart</h6></div>
+      <div class="card-body"><div class="chart-box"><canvas id="profitChart"></canvas></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h6><i class="fas fa-table"></i> Breakdown</h6></div>
+      <div class="card-body" style="padding:0;">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th id="reportPeriodHeader">Period</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th></tr></thead>
+            <tbody id="reportTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+  showDailyReport();
+}
+
+function showDailyReport() {
+  const data = getDailyData();
+  renderReportChart(data, 'date');
+  renderReportTable(data, 'date');
+  updateReportSummary(data);
+  document.getElementById('reportPeriodHeader').textContent = 'Date';
+}
+
+function showMonthlyReport() {
+  const data = getMonthlyData();
+  renderReportChart(data, 'month');
+  renderReportTable(data, 'month');
+  updateReportSummary(data);
+  document.getElementById('reportPeriodHeader').textContent = 'Month';
+}
+
+function getDailyData() {
+  const map = {};
+  bills.forEach(b => {
+    if (!map[b.date]) map[b.date] = {date: b.date, revenue:0, cost:0, profit:0};
+    map[b.date].revenue += b.total;
+    map[b.date].cost    += b.cost || b.total * 0.6;
+    map[b.date].profit  += b.profit || b.total * 0.4;
+  });
+  return Object.values(map).sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function getMonthlyData() {
+  const map = {};
+  bills.forEach(b => {
+    const d = new Date(b.date);
+    const key = `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,'0')}`;
+    const label = d.toLocaleString('default', {month:'short', year:'numeric'});
+    if (!map[key]) map[key] = {month: label, revenue:0, cost:0, profit:0};
+    map[key].revenue += b.total;
+    map[key].cost    += b.cost || b.total * 0.6;
+    map[key].profit  += b.profit || b.total * 0.4;
+  });
+  return Object.entries(map).sort((a,b) => a[0].localeCompare(b[0])).map(e => e[1]);
+}
+
+function renderReportChart(data, labelKey) {
+  const ctx = document.getElementById('profitChart');
+  if (!ctx) return;
+  if (window._chartInst) window._chartInst.destroy();
+  window._chartInst = new Chart(ctx, {
+    data: {
+      labels: data.map(d => d[labelKey]),
+      datasets: [
+        {type:'bar',  label:'Revenue', data: data.map(d=>d.revenue), backgroundColor:'rgba(26,86,219,.7)', borderRadius:4},
+        {type:'bar',  label:'Cost',    data: data.map(d=>d.cost),    backgroundColor:'rgba(239,68,68,.6)', borderRadius:4},
+        {type:'line', label:'Profit',  data: data.map(d=>d.profit),  borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.1)', fill:true, tension:.3, pointRadius:4}
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {legend:{position:'top'}},
+      scales: {y:{beginAtZero:true, ticks:{callback: v => '₹' + v.toLocaleString('en-IN')}}}
+    }
+  });
+}
+
+function renderReportTable(data, labelKey) {
+  let html = '';
+  data.forEach(d => {
+    const margin = d.revenue > 0 ? ((d.profit/d.revenue)*100).toFixed(1) : '0.0';
+    html += `<tr>
+      <td>${d[labelKey]}</td>
+      <td class="td-mono">₹${fmt(d.revenue)}</td>
+      <td class="td-mono">₹${fmt(d.cost)}</td>
+      <td class="td-mono text-success">₹${fmt(d.profit)}</td>
+      <td><span class="badge badge-blue">${margin}%</span></td>
+    </tr>`;
+  });
+  document.getElementById('reportTableBody').innerHTML = html || '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-3);">No data</td></tr>';
+}
+
+function updateReportSummary(data) {
+  const rev    = data.reduce((s,d) => s + d.revenue, 0);
+  const cost   = data.reduce((s,d) => s + d.cost,    0);
+  const profit = data.reduce((s,d) => s + d.profit,  0);
+  const margin = rev > 0 ? ((profit/rev)*100).toFixed(1) : 0;
+  document.getElementById('rptRevenue').textContent = '₹' + fmt(rev);
+  document.getElementById('rptCost').textContent    = '₹' + fmt(cost);
+  document.getElementById('rptProfit').textContent  = '₹' + fmt(profit);
+  document.getElementById('rptMargin').textContent  = margin + '%';
+}
+
+/* ── SETTINGS PAGE ────────────────────────────────────────────── */
+function renderSettings() {
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div class="page-title">Settings</div>
+      <div class="page-actions">
+        <button class="btn btn-danger btn-sm" onclick="clearAllData()"><i class="fas fa-trash"></i> Clear All Data</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+      <div class="card">
+        <div class="card-header"><h6><i class="fas fa-building"></i> Business Info</h6></div>
+        <div class="card-body">
+          <div class="form-group"><label class="form-label">Business Name</label>
+            <input type="text" class="form-control" id="businessName" value="${esc(settings.businessName)}"></div>
+          <div class="form-group"><label class="form-label">Phone</label>
+            <input type="text" class="form-control" id="businessPhone" value="${esc(settings.businessPhone)}"></div>
+          <div class="form-group"><label class="form-label">Email</label>
+            <input type="email" class="form-control" id="businessEmail" value="${esc(settings.businessEmail)}"></div>
+          <div class="form-group"><label class="form-label">Address</label>
+            <textarea class="form-control" id="businessAddress" rows="3">${esc(settings.businessAddress)}</textarea></div>
+          <div class="form-group"><label class="form-label">GST Number</label>
+            <input type="text" class="form-control" id="gstNumber" value="${esc(settings.gstNumber)}"></div>
+          <div class="form-group"><label class="form-label">Default Tax Rate (%)</label>
+            <input type="number" class="form-control" id="taxRate" min="0" value="${settings.taxRate}"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header"><h6><i class="fas fa-qrcode"></i> UPI Payment Settings</h6></div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label">UPI ID</label>
+              <input type="text" class="form-control" id="upiId" value="${esc(settings.upiId || '')}" placeholder="e.g., 9876543210@okicici">
+              <div class="form-text">Your UPI ID for receiving payments via QR code</div></div>
+            <div class="form-group"><label class="form-label">Payee Name (on QR)</label>
+              <input type="text" class="form-control" id="payeeName" value="${esc(settings.payeeName || settings.businessName)}"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header"><h6><i class="fas fa-hospital"></i> Hospital / Doctor List</h6></div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label">One per line</label>
+              <textarea class="form-control" id="hospitalList" rows="6">${hospitals.join('\n')}</textarea></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h6><i class="fas fa-file-alt"></i> Bill Defaults</h6></div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label">Footer Note</label>
+              <input type="text" class="form-control" id="footerNote" value="${esc(settings.footerNote)}"></div>
+            <div class="form-group"><label class="form-label">Terms & Conditions</label>
+              <textarea class="form-control" id="terms" rows="5">${esc(settings.terms)}</textarea></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px; margin-top:8px;">
+      <button class="btn btn-primary" onclick="saveSettings()"><i class="fas fa-save"></i> Save Settings</button>
+      <button class="btn btn-outline" onclick="resetSettings()"><i class="fas fa-undo"></i> Reset Defaults</button>
+    </div>
+  `;
+}
+
+/* ── SIGNATURES PAGE ──────────────────────────────────────────── */
+function renderSignaturePage() {
+  document.getElementById('mainContent').innerHTML = `
+    <div class="page-header">
+      <div class="page-title">Signature Manager</div>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="openModal('signatureModal'); initSignaturePad()">
+          <i class="fas fa-plus"></i> Add Signature
+        </button>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:16px;" id="sigGrid"></div>
+  `;
+  loadSignatureGrid();
+}
+
+function loadSignatureGrid() {
+  const grid = document.getElementById('sigGrid');
+  if (!grid) return;
+  if (!signatures.length) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--text-3);">No signatures yet — add one above</div>';
+    return;
+  }
+  grid.innerHTML = signatures.map(s => `
+    <div class="card" style="text-align:center;">
+      <div class="card-body">
+        <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:12px;">
+          <img src="${s.dataUrl}" alt="${s.name}" style="max-width:100%;max-height:60px;object-fit:contain;">
+        </div>
+        <div class="fw-600">${s.name}</div>
+        <div class="text-muted text-sm">${s.designation}</div>
+        <button class="btn btn-danger btn-xs" style="margin-top:10px;" onclick="deleteSignature('${s.id}')"><i class="fas fa-trash"></i> Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ── BILL MODAL OPEN/CLOSE ────────────────────────────────────── */
+function openNewBill() {
+  document.getElementById('billModalTitle').innerHTML = '<i class="fas fa-plus"></i> Create New Bill';
+  resetBillForm();
+  openModal('billModal');
+}
+
+function showEditBill(billId) {
+  const bill = bills.find(b => b.id === billId);
+  if (!bill) return;
+  document.getElementById('billModalTitle').innerHTML = '<i class="fas fa-edit"></i> Edit Bill';
+  resetBillForm();
+  populateBillForm(bill);
+  openModal('billModal');
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add('show');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+/* ── BILL FORM ────────────────────────────────────────────────── */
+function resetBillForm() {
+  document.getElementById('billId').value = '';
+  document.getElementById('billDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('customerName').value = '';
+  document.getElementById('customerPhone').value = '';
+  document.getElementById('patientAge').value = '';
+  document.getElementById('patientGender').value = '';
+  document.getElementById('customerAddress').value = '';
+  document.getElementById('discount').value = 0;
+  document.getElementById('tax').value = settings.taxRate || 0;
+  document.getElementById('advance').value = 0;
+  document.getElementById('paymentMethod').value = '';
+  document.getElementById('notes').value = '';
+  document.getElementById('customHospitalDoctor').style.display = 'none';
+  document.getElementById('servicesContainer').innerHTML = '';
+  generateInvoiceNumber();
+  addServiceRow();
+  calculateTotal();
+  updateHospitalDropdown();
+  loadSignaturesIntoSelect();
+}
+
+function populateBillForm(bill) {
+  document.getElementById('billId').value = bill.id;
+  document.getElementById('invoiceNumber').value = bill.invoiceNumber;
+  document.getElementById('billDate').value = bill.date;
+  document.getElementById('customerName').value = bill.customerName;
+  document.getElementById('customerPhone').value = bill.customerPhone;
+  document.getElementById('patientAge').value = bill.patientAge || '';
+  document.getElementById('patientGender').value = bill.patientGender || '';
+  document.getElementById('customerAddress').value = bill.customerAddress || '';
+  document.getElementById('discount').value = bill.discount || 0;
+  document.getElementById('tax').value = bill.tax || 0;
+  document.getElementById('advance').value = bill.advance || 0;
+  document.getElementById('paymentMethod').value = bill.paymentMethod || '';
+  document.getElementById('notes').value = bill.notes || '';
+
+  const hosp = document.getElementById('hospitalDoctor');
+  const custom = document.getElementById('customHospitalDoctor');
+  if (bill.hospitalDoctor && hospitals.includes(bill.hospitalDoctor)) {
+    hosp.value = bill.hospitalDoctor;
+    custom.style.display = 'none';
+  } else if (bill.hospitalDoctor) {
+    hosp.value = 'Other';
+    custom.style.display = 'block';
+    custom.value = bill.hospitalDoctor;
+  }
+
+  document.getElementById('servicesContainer').innerHTML = '';
+  bill.services.forEach(s => {
+    const rowId = addServiceRow();
+    const row   = document.getElementById(`sr${rowId}`);
+    if (row) {
+      row.querySelector('.svc-name').value  = s.name;
+      row.querySelector('.svc-price').value = s.price || s.amount;
+      row.querySelector('.svc-qty').value   = s.qty || 1;
+      if (s.customName && s.name === 'Other X-Ray Service') {
+        const oi = row.querySelector('.svc-other');
+        if (oi) { oi.style.display = 'block'; oi.value = s.customName; }
+      }
+    }
+  });
+  document.getElementById('billSignature').value = bill.signatureId || '';
+  calculateTotal();
+}
+
+function handleHospitalChange() {
+  const v = document.getElementById('hospitalDoctor').value;
+  document.getElementById('customHospitalDoctor').style.display = v === 'Other' ? 'block' : 'none';
+}
+
+function generateInvoiceNumber() {
+  const now  = new Date();
+  const yy   = now.getFullYear().toString().slice(2);
+  const mm   = (now.getMonth()+1).toString().padStart(2,'0');
+  const dd   = now.getDate().toString().padStart(2,'0');
+  const today = now.toISOString().split('T')[0];
+  const seq  = (bills.filter(b => b.date === today).length + 1).toString().padStart(3,'0');
+  document.getElementById('invoiceNumber').value = `MDX${yy}${mm}${dd}${seq}`;
+}
+
+function addServiceRow() {
+  const container = document.getElementById('servicesContainer');
+  const rowId     = Date.now();
+  const opts      = services.map(s => `<option value="${s.name}" data-price="${s.price}">${s.name}${s.price > 0 ? ' (₹'+s.price+')' : ''}</option>`).join('');
+  const div       = document.createElement('div');
+  div.className   = 'service-item';
+  div.id          = `sr${rowId}`;
+  div.innerHTML   = `
+    <div class="service-item-grid">
+      <div>
+        <select class="form-select svc-name" onchange="onSvcChange(this,'${rowId}')">
+          <option value="">— Select X-Ray Service —</option>${opts}
+        </select>
+        <input type="text" class="form-control svc-other" placeholder="Custom service name" style="display:none;margin-top:6px;">
+      </div>
+      <input type="number" class="form-control svc-price" placeholder="₹ Price" min="0" oninput="calculateTotal()" title="Enter price per unit">
+      <input type="number" class="form-control svc-qty"   placeholder="Qty"   min="1" oninput="calculateTotal()" title="Enter quantity">
+      <input type="number" class="form-control"           placeholder="₹ Total" readonly id="st${rowId}" title="Auto-calculated total">
+      <button type="button" class="btn btn-danger btn-sm" onclick="removeSvcRow('${rowId}')"><i class="fas fa-times"></i></button>
+    </div>`;
+  container.appendChild(div);
+  calculateTotal();
+  return rowId;
+}
+
+function onSvcChange(sel, rowId) {
+  const opt   = sel.options[sel.selectedIndex];
+  const row   = document.getElementById(`sr${rowId}`);
+  const price = row.querySelector('.svc-price');
+  const other = row.querySelector('.svc-other');
+  price.value = opt.dataset.price || 0;
+  other.style.display = opt.value === 'Other X-Ray Service' ? 'block' : 'none';
+  if (opt.value !== 'Other X-Ray Service') other.value = '';
+  calculateTotal();
+}
+
+function removeSvcRow(rowId) {
+  const rows = document.querySelectorAll('.service-item');
+  if (rows.length <= 1) { alert('At least one service is required'); return; }
+  document.getElementById(`sr${rowId}`)?.remove();
+  calculateTotal();
+}
+
+function calculateTotal() {
+  let subtotal = 0;
+  document.querySelectorAll('.service-item').forEach(row => {
+    const price = parseFloat(row.querySelector('.svc-price').value) || 0;
+    const qty   = parseFloat(row.querySelector('.svc-qty').value)   || 1;
+    const total = price * qty;
+    subtotal += total;
+    const rowId = row.id.replace('sr','');
+    const ti = document.getElementById(`st${rowId}`);
+    if (ti) ti.value = total > 0 ? total : '';
+  });
+  const disc    = parseFloat(document.getElementById('discount').value) || 0;
+  const taxRate = parseFloat(document.getElementById('tax').value)      || 0;
+  const advance = parseFloat(document.getElementById('advance').value)  || 0;
+  const taxAmt  = (subtotal - disc) * (taxRate / 100);
+  const total   = subtotal - disc + taxAmt;
+  const balance = total - advance;
+
+  document.getElementById('subtotal').textContent       = subtotal > 0 ? subtotal.toFixed(2) : '';
+  document.getElementById('discountDisplay').textContent = disc > 0 ? disc.toFixed(2) : '';
+  document.getElementById('taxAmount').textContent      = taxAmt > 0 ? taxAmt.toFixed(2) : '';
+  document.getElementById('totalAmount').textContent    = total > 0 ? total.toFixed(2) : '';
+  document.getElementById('advanceDisplay').textContent = advance > 0 ? advance.toFixed(2) : '';
+  document.getElementById('balanceDue').textContent     = balance > 0 ? balance.toFixed(2) : '';
+}
+
+/* ── SAVE BILL ────────────────────────────────────────────────── */
+function getBillFormData() {
+  const svcItems = [];
+  let totalCost  = 0;
+  document.querySelectorAll('.service-item').forEach(row => {
+    const name  = row.querySelector('.svc-name').value;
+    const price = parseFloat(row.querySelector('.svc-price').value) || 0;
+    const qty   = parseFloat(row.querySelector('.svc-qty').value)   || 1;
+    const amount = price * qty;
+    let customName = '';
+    if (name === 'Other X-Ray Service') {
+      const oi = row.querySelector('.svc-other');
+      customName = oi ? oi.value : '';
+    }
+    const svc = services.find(s => s.name === name);
+    totalCost += (svc ? svc.cost : price * 0.6) * qty;
+    if ((name || customName) && amount >= 0) {
+      svcItems.push({name, price, qty, amount, customName});
+    }
+  });
+
+  const subtotal = parseFloat(document.getElementById('subtotal').textContent) || 0;
+  const disc     = parseFloat(document.getElementById('discount').value)        || 0;
+  const taxRate  = parseFloat(document.getElementById('tax').value)             || 0;
+  const taxAmt   = parseFloat(document.getElementById('taxAmount').textContent) || 0;
+  const total    = parseFloat(document.getElementById('totalAmount').textContent)|| 0;
+  const advance  = parseFloat(document.getElementById('advance').value)         || 0;
+  const balance  = total - advance;
+
+  let hospital = document.getElementById('hospitalDoctor').value;
+  if (hospital === 'Other') hospital = document.getElementById('customHospitalDoctor').value;
+
+  return {
+    invoiceNumber: document.getElementById('invoiceNumber').value,
+    date:          document.getElementById('billDate').value,
+    customerName:  document.getElementById('customerName').value.trim(),
+    customerPhone: document.getElementById('customerPhone').value.trim(),
+    patientAge:    document.getElementById('patientAge').value,
+    patientGender: document.getElementById('patientGender').value,
+    customerAddress: document.getElementById('customerAddress').value,
+    hospitalDoctor: hospital,
+    services:      svcItems,
+    subtotal, discount: disc, tax: taxRate, taxAmount: taxAmt,
+    total, advance, balance,
+    cost: totalCost, profit: total - totalCost,
+    paymentMethod: document.getElementById('paymentMethod').value,
+    notes:         document.getElementById('notes').value,
+    signatureId:   document.getElementById('billSignature').value,
+    createdAt:     new Date().toISOString()
+  };
+}
+
+function saveBill() {
+  const data = getBillFormData();
+  if (!data.customerName)  { alert('Patient name is required'); return; }
+  if (!data.customerPhone) { alert('Phone number is required');  return; }
+  if (!data.date)          { alert('Date is required');          return; }
+  if (data.services.length === 0) { alert('Add at least one service'); return; }
+
+  const existingId = document.getElementById('billId').value;
+  if (existingId) {
+    const idx = bills.findIndex(b => b.id === existingId);
+    if (idx !== -1) { bills[idx] = {...bills[idx], ...data, id: existingId}; }
+  } else {
+    data.id = Date.now().toString();
+    bills.push(data);
+    // Auto-save to customers
+    if (!customers.find(c => c.phone === data.customerPhone)) {
+      customers.push({
+        id: Date.now().toString() + '_c',
+        name: data.customerName, phone: data.customerPhone,
+        age: data.patientAge, gender: data.patientGender,
+        address: data.customerAddress, createdAt: new Date().toISOString()
+      });
+      localStorage.setItem('meetCustomers', JSON.stringify(customers));
+    }
+  }
+
+  localStorage.setItem('meetBills', JSON.stringify(bills));
+  updateSidebarStats();
+  closeModal('billModal');
+  navigate(currentSection);
+  alert('Bill saved successfully!');
+}
+
+/* ── BILL PREVIEW ─────────────────────────────────────────────── */
+function previewBill() {
+  const data = getBillFormData();
+  if (!data.customerName) { alert('Fill in patient name first'); return; }
+  data.id = document.getElementById('billId').value || '__preview__';
+  currentBill = data;
+  renderBillHTML(data);
+  openModal('previewModal');
+  initPreviewSigPad();
+  loadSignaturesIntoPreviewSelect();
+  document.getElementById('displayUpiId').textContent    = settings.upiId || 'Not set in Settings';
+  document.getElementById('displayPayeeName').textContent = settings.payeeName || settings.businessName;
+  updateQRCode();
+}
+
+function showPreview(billId) {
+  const bill = bills.find(b => b.id === billId);
+  if (!bill) return;
+  currentBill = bill;
+  renderBillHTML(bill);
+  openModal('previewModal');
+  initPreviewSigPad();
+  loadSignaturesIntoPreviewSelect();
+  document.getElementById('previewSignatureSelect').value = bill.signatureId || '';
+  updatePreviewSignature();
+  document.getElementById('displayUpiId').textContent    = settings.upiId || 'Not set in Settings';
+  document.getElementById('displayPayeeName').textContent = settings.payeeName || settings.businessName;
+  updateQRCode();
+}
+
+function renderBillHTML(bill) {
+  const sig = bill.signatureId ? signatures.find(s => s.id === bill.signatureId) : null;
+  const sigHTML = sig ? `
+    <div class="bill-sig-area">
+      <div class="bill-sig-box">
+        <img src="${sig.dataUrl}" alt="${sig.name}">
+        <div class="bill-sig-line">${sig.name}</div>
+        <div class="bill-sig-desig">${sig.designation}</div>
+      </div>
+    </div>` : '';
+
+  const svcHTML = bill.services.map((s, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${s.customName || s.name}</td>
+      <td class="text-right">${s.qty || 1}</td>
+      <td class="text-right">₹${(s.price || 0).toFixed(2)}</td>
+      <td class="text-right">₹${(s.amount || 0).toFixed(2)}</td>
+    </tr>`).join('');
+
+  document.getElementById('billToPrint').innerHTML = `
+    <div class="bill-preview-wrap" id="billContent">
+      <div class="bill-top">
+        <div>
+          <div class="bill-business-name">${esc(settings.businessName)}</div>
+          <div class="bill-business-sub">Digital X-Ray Diagnostic Services</div>
+          <div class="bill-business-meta">
+            📞 ${esc(settings.businessPhone)}<br>
+            ✉ ${esc(settings.businessEmail)}<br>
+            📍 ${esc(settings.businessAddress)}
+            ${settings.gstNumber ? `<br>GST: ${settings.gstNumber}` : ''}
+          </div>
+        </div>
+        <div class="bill-stamp">
+          <div class="bill-stamp-inv">${bill.invoiceNumber}</div>
+          <div class="bill-stamp-date">Date: ${bill.date}</div>
+          <div class="bill-stamp-date" style="margin-top:4px;">
+            <span class="badge ${bill.balance <= 0 ? 'badge-success' : 'badge-warning'}">${bill.balance <= 0 ? 'PAID' : 'PENDING'}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bill-details-grid">
+        <div class="bill-detail-section">
+          <h6>Patient Details</h6>
+          <p><strong>${esc(bill.customerName)}</strong><br>
+          📱 ${esc(bill.customerPhone)}
+          ${bill.patientAge ? `<br>Age: ${bill.patientAge}` : ''}
+          ${bill.patientGender ? ` · ${bill.patientGender}` : ''}
+          ${bill.customerAddress ? `<br>📍 ${esc(bill.customerAddress)}` : ''}</p>
+        </div>
+        <div class="bill-detail-section">
+          <h6>Referred By</h6>
+          <p><strong>${esc(bill.hospitalDoctor || 'Not Specified')}</strong>
+          ${bill.notes ? `<br><em>${esc(bill.notes)}</em>` : ''}<br>
+          Payment: ${esc(bill.paymentMethod || '')}</p>
+        </div>
+      </div>
+
+      <table class="bill-table">
+        <thead>
+          <tr><th>#</th><th>X-Ray Service Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Amount</th></tr>
+        </thead>
+        <tbody>${svcHTML}</tbody>
+        <tfoot>
+          <tr><td colspan="4" class="text-right"><strong>Subtotal</strong></td><td class="text-right">₹${(bill.subtotal||0).toFixed(2)}</td></tr>
+          ${bill.discount > 0 ? `<tr><td colspan="4" class="text-right"><strong>Discount</strong></td><td class="text-right">- ₹${(bill.discount||0).toFixed(2)}</td></tr>` : ''}
+          ${bill.tax > 0 ? `<tr><td colspan="4" class="text-right"><strong>Tax (${bill.tax}%)</strong></td><td class="text-right">+ ₹${(bill.taxAmount||0).toFixed(2)}</td></tr>` : ''}
+          <tr class="total-row"><td colspan="4" class="text-right"><strong>TOTAL AMOUNT</strong></td><td class="text-right">₹${(bill.total||0).toFixed(2)}</td></tr>
+          ${bill.advance > 0 ? `
+          <tr><td colspan="4" class="text-right">Advance Paid</td><td class="text-right">- ₹${(bill.advance||0).toFixed(2)}</td></tr>
+          <tr><td colspan="4" class="text-right"><strong>Balance Due</strong></td><td class="text-right"><strong>₹${(bill.balance||0).toFixed(2)}</strong></td></tr>` : ''}
+        </tfoot>
+      </table>
+
+      <div class="bill-footer">
+        <div class="bill-terms">${esc(settings.terms)}</div>
+        ${sigHTML}
+        <div class="bill-footer-note">${esc(settings.footerNote)}</div>
+      </div>
+    </div>`;
+}
+
+/* ── PRINT / PDF ──────────────────────────────────────────────── */
+function printBill() {
+  const content = document.getElementById('billContent').outerHTML;
+  const win     = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head>
+    <meta charset="UTF-8"><title>Bill - ${currentBill?.invoiceNumber}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+      *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+      body{font-family:'Sora',sans-serif;background:#fff;color:#0f172a;font-size:13px;line-height:1.6;}
+      .bill-preview-wrap{max-width:100%;padding:15mm;font-family:'Sora',sans-serif;}
+      .bill-top{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:start;padding-bottom:16px;border-bottom:2px solid #1a56db;margin-bottom:16px;}
+      .bill-business-name{font-size:20px;font-weight:800;color:#1a56db;letter-spacing:-0.5px;}
+      .bill-business-sub{font-size:12px;color:#475569;margin-top:3px;}
+      .bill-business-meta{font-size:11px;color:#334155;margin-top:8px;line-height:1.8;}
+      .bill-stamp{text-align:right;}
+      .bill-stamp-inv{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:#1a56db;background:#dbeafe;padding:4px 10px;border-radius:6px;display:inline-block;margin-bottom:6px;}
+      .bill-stamp-date{font-size:12px;color:#475569;}
+      .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;}
+      .badge-success{background:#d1fae5;color:#065f46;}
+      .badge-warning{background:#fef3c7;color:#92400e;}
+      .bill-details-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px;padding:12px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;}
+      .bill-detail-section h6{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#94a3b8;margin-bottom:6px;}
+      .bill-detail-section p{font-size:12px;color:#0f172a;line-height:1.7;}
+      .bill-detail-section strong{font-weight:700;font-size:13px;}
+      .bill-table{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:12px;}
+      .bill-table thead th{background:#1a56db;color:#fff;padding:8px 10px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;}
+      .bill-table tbody td{padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;}
+      .bill-table tbody tr:nth-child(even) td{background:#f8fafc;}
+      .bill-table tfoot td{padding:7px 10px;border-top:1px solid #e2e8f0;background:#f8fafc;}
+      .bill-table tfoot tr.total-row td{border-top:2px solid #1a56db;background:#dbeafe;font-size:14px;font-weight:800;color:#1a56db;font-family:'JetBrains Mono',monospace;}
+      .text-right{text-align:right;}
+      .bill-footer{margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;}
+      .bill-terms{font-size:11px;color:#64748b;line-height:1.7;white-space:pre-line;margin-bottom:14px;}
+      .bill-sig-area{display:flex;justify-content:flex-end;margin-top:24px;}
+      .bill-sig-box{text-align:center;min-width:180px;}
+      .bill-sig-box img{max-width:160px;max-height:60px;object-fit:contain;display:block;margin:0 auto 6px;}
+      .bill-sig-line{border-top:1px solid #334155;padding-top:5px;font-size:12px;font-weight:700;color:#0f172a;}
+      .bill-sig-desig{font-size:11px;color:#64748b;}
+      .bill-footer-note{text-align:center;margin-top:14px;padding-top:10px;border-top:2px solid #10b981;font-size:12px;color:#1a56db;font-weight:500;font-style:italic;}
+      @page{size:A4;margin:0;}
+    </style>
+  </head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); win.close(); }, 500);
+}
+
+async function downloadBillPDF() {
+  const { jsPDF } = window.jspdf;
+  const el        = document.getElementById('billContent');
+  const canvas    = await html2canvas(el, {scale:2, useCORS:true, backgroundColor:'#fff'});
+  const imgData   = canvas.toDataURL('image/png');
+  const doc       = new jsPDF('p','mm','a4');
+  const w         = 190;
+  const h         = canvas.height * w / canvas.width;
+  doc.addImage(imgData,'PNG',10,10,w,h);
+  doc.save(`${currentBill.invoiceNumber || 'bill'}.pdf`);
+}
+
+/* ── WHATSAPP ─────────────────────────────────────────────────── */
+function sendBillToCustomer() {
+  if (!currentBill?.customerPhone) { alert('No patient phone available'); return; }
+  const msg = `Dear ${currentBill.customerName}, your X-ray invoice ${currentBill.invoiceNumber} for ₹${currentBill.total.toFixed(2)} is ready. Thank you for choosing ${settings.businessName}!`;
+  window.open(`https://wa.me/91${currentBill.customerPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function sendBillToCustomerById(billId) {
+  const bill = bills.find(b => b.id === billId);
+  if (!bill?.customerPhone) { alert('No phone available'); return; }
+  const msg = `Dear ${bill.customerName}, your X-ray invoice ${bill.invoiceNumber} for ₹${bill.total.toFixed(2)} is ready. Thank you for choosing ${settings.businessName}!`;
+  window.open(`https://wa.me/91${bill.customerPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+/* ── UPI / QR ─────────────────────────────────────────────────── */
+function generateUPILink(amount, name = '') {
+  if (!settings.upiId) return '';
+  const pa = encodeURIComponent(settings.upiId);
+  const pn = encodeURIComponent(settings.payeeName || settings.businessName);
+  const am = encodeURIComponent(amount.toFixed(2));
+  const tn = encodeURIComponent(`Bill payment for ${name}`);
+  return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+}
+
+function generateQRCode(text) {
+  if (!text) return '<div style="padding:20px;color:#94a3b8;text-align:center;font-size:12px;">Set UPI ID in Settings to enable QR</div>';
+  try {
+    const qr = qrcode(0,'M');
+    qr.addData(text);
+    qr.make();
+    return qr.createImgTag(5, 8);
+  } catch(e) {
+    return '<p style="color:red;font-size:12px;">QR Error</p>';
+  }
+}
+
+function updateQRCode() {
+  if (!currentBill) return;
+  const sel    = document.getElementById('qrAmountSelect');
+  const custom = document.getElementById('qrCustomAmount');
+  let amount   = currentBill.total || 0;
+  if (sel.value === 'balance')      { amount = currentBill.balance || 0; custom.style.display = 'none'; }
+  else if (sel.value === 'custom')  { custom.style.display = 'block'; amount = parseFloat(custom.value) || 0; }
+  else                              { custom.style.display = 'none'; }
+  const link = generateUPILink(amount, currentBill.customerName);
+  document.getElementById('qrCodeImage').innerHTML = generateQRCode(link);
+}
+
+function copyUPILink() {
+  if (!currentBill) return;
+  const sel    = document.getElementById('qrAmountSelect');
+  const custom = document.getElementById('qrCustomAmount');
+  let amount   = currentBill.total || 0;
+  if (sel.value === 'balance')     amount = currentBill.balance || 0;
+  else if (sel.value === 'custom') amount = parseFloat(custom.value) || 0;
+  const link = generateUPILink(amount, currentBill.customerName);
+  if (!link) { alert('Set UPI ID in Settings first'); return; }
+  navigator.clipboard.writeText(link)
+    .then(() => alert('UPI link copied!'))
+    .catch(() => alert('Could not copy — please copy manually: ' + link));
+}
+
+/* ── SIGNATURE PAD ────────────────────────────────────────────── */
+function initSignaturePad() {
+  setTimeout(() => {
+    const canvas = document.getElementById('signatureCanvas');
+    if (!canvas) return;
+    canvas.width  = canvas.offsetWidth;
+    canvas.height = 160;
+    if (signaturePad) signaturePad.clear();
+    else signaturePad = new SignaturePad(canvas, {backgroundColor:'white', penColor:'black', minWidth:1, maxWidth:3});
+  }, 150);
+}
+
+function initPreviewSigPad() {
+  setTimeout(() => {
+    const canvas = document.getElementById('previewSignatureCanvas');
+    if (!canvas) return;
+    canvas.width  = canvas.offsetWidth;
+    canvas.height = 160;
+    if (previewSigPad) previewSigPad.clear();
+    else previewSigPad = new SignaturePad(canvas, {backgroundColor:'white', penColor:'black', minWidth:1, maxWidth:3});
+  }, 150);
+}
+
+function clearSignature()        { signaturePad?.clear(); }
+function undoSignature()         { const d = signaturePad?.toData(); if(d){d.pop();signaturePad.fromData(d);} }
+function clearPreviewSignature() { previewSigPad?.clear(); }
+function undoPreviewSignature()  { const d = previewSigPad?.toData(); if(d){d.pop();previewSigPad.fromData(d);} }
+
+function saveSignature() {
+  if (!signaturePad || signaturePad.isEmpty()) { alert('Please draw a signature first'); return; }
+  const name = document.getElementById('signatureName').value.trim();
+  const desig = document.getElementById('signatureDesignation').value.trim();
+  if (!name) { alert('Please enter a name'); return; }
+  const sig = {id: Date.now().toString(), name, designation: desig || 'Radiologist', dataUrl: signaturePad.toDataURL(), createdAt: new Date().toISOString()};
+  signatures.push(sig);
+  localStorage.setItem('meetSignatures', JSON.stringify(signatures));
+  alert('Signature saved!');
+  loadSignaturesList();
+  loadSignaturesIntoSelect();
+  loadSignaturesIntoPreviewSelect();
+  loadSignatureGrid();
+  document.getElementById('signatureName').value = '';
+  document.getElementById('signatureDesignation').value = '';
+  signaturePad.clear();
+}
+
+function useDrawnSignature() {
+  if (!previewSigPad || previewSigPad.isEmpty()) { alert('Please draw a signature first'); return; }
+  const name  = document.getElementById('previewSignatureName').value.trim() || 'Radiologist';
+  const desig = document.getElementById('previewSignatureDesignation').value.trim() || 'Radiologist';
+  const dataUrl = previewSigPad.toDataURL();
+  // Update the current bill preview with this sig
+  const sigBox = document.querySelector('.bill-sig-area');
+  if (sigBox) {
+    sigBox.innerHTML = `<div class="bill-sig-box"><img src="${dataUrl}" alt="${name}"><div class="bill-sig-line">${name}</div><div class="bill-sig-desig">${desig}</div></div>`;
+  } else {
+    const footer = document.querySelector('.bill-footer');
+    if (footer) {
+      const area = document.createElement('div');
+      area.className = 'bill-sig-area';
+      area.innerHTML = `<div class="bill-sig-box"><img src="${dataUrl}" alt="${name}"><div class="bill-sig-line">${name}</div><div class="bill-sig-desig">${desig}</div></div>`;
+      footer.insertBefore(area, footer.querySelector('.bill-footer-note'));
+    }
+  }
+}
+
+function previewUploadedSig(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('uploadSigImg').src = ev.target.result;
+    document.getElementById('uploadSigPreview').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function uploadSignature() {
+  const file  = document.getElementById('signatureUpload').files[0];
+  const name  = document.getElementById('uploadSignatureName').value.trim();
+  const desig = document.getElementById('uploadSignatureDesignation').value.trim();
+  if (!file)  { alert('Select a file'); return; }
+  if (!name)  { alert('Enter a name'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const sig = {id: Date.now().toString(), name, designation: desig || 'Radiologist', dataUrl: ev.target.result, createdAt: new Date().toISOString()};
+    signatures.push(sig);
+    localStorage.setItem('meetSignatures', JSON.stringify(signatures));
+    alert('Signature uploaded!');
+    document.getElementById('signatureUpload').value = '';
+    document.getElementById('uploadSignatureName').value = '';
+    document.getElementById('uploadSignatureDesignation').value = '';
+    document.getElementById('uploadSigPreview').style.display = 'none';
+    loadSignaturesList();
+    loadSignaturesIntoSelect();
+    loadSignaturesIntoPreviewSelect();
+    loadSignatureGrid();
+  };
+  reader.readAsDataURL(file);
+}
+
+function deleteSignature(id) {
+  if (!confirm('Delete this signature?')) return;
+  signatures = signatures.filter(s => s.id !== id);
+  localStorage.setItem('meetSignatures', JSON.stringify(signatures));
+  loadSignaturesList();
+  loadSignaturesIntoSelect();
+  loadSignaturesIntoPreviewSelect();
+  loadSignatureGrid();
+}
+
+function loadSignaturesList() {
+  const c = document.getElementById('signaturesList');
+  if (!c) return;
+  c.innerHTML = signatures.map(s => `
+    <div class="card" style="margin-bottom:8px;">
+      <div class="card-body" style="padding:10px;display:flex;align-items:center;gap:10px;">
+        <img src="${s.dataUrl}" style="width:80px;height:32px;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:4px;">
+        <div style="flex:1;">
+          <div class="fw-600 text-sm">${s.name}</div>
+          <div class="text-muted" style="font-size:11px;">${s.designation}</div>
+        </div>
+        <button class="btn btn-danger btn-xs" onclick="deleteSignature('${s.id}')"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`).join('') || '<div class="text-muted text-sm">No signatures yet</div>';
+}
+
+function loadSignaturesIntoSelect() {
+  const sel = document.getElementById('billSignature');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">No Signature</option>' + signatures.map(s => `<option value="${s.id}">${s.name} (${s.designation})</option>`).join('');
+}
+
+function loadSignaturesIntoPreviewSelect() {
+  const sel = document.getElementById('previewSignatureSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">None</option>' + signatures.map(s => `<option value="${s.id}">${s.name} (${s.designation})</option>`).join('');
+}
+
+function updatePreviewSignature() {
+  const id  = document.getElementById('previewSignatureSelect')?.value;
+  const sig = id ? signatures.find(s => s.id === id) : null;
+  const area = document.querySelector('.bill-sig-area');
+  if (sig) {
+    if (area) {
+      area.innerHTML = `<div class="bill-sig-box"><img src="${sig.dataUrl}" alt="${sig.name}"><div class="bill-sig-line">${sig.name}</div><div class="bill-sig-desig">${sig.designation}</div></div>`;
+    } else {
+      const footer = document.querySelector('.bill-footer');
+      if (footer) {
+        const newArea = document.createElement('div');
+        newArea.className = 'bill-sig-area';
+        newArea.innerHTML = `<div class="bill-sig-box"><img src="${sig.dataUrl}" alt="${sig.name}"><div class="bill-sig-line">${sig.name}</div><div class="bill-sig-desig">${sig.designation}</div></div>`;
+        footer.insertBefore(newArea, footer.querySelector('.bill-footer-note'));
+      }
+    }
+    if (currentBill) currentBill.signatureId = id;
+  } else if (area) {
+    area.remove();
+  }
+}
+
+/* ── CUSTOMERS CRUD ───────────────────────────────────────────── */
+function openAddPatient() {
+  document.getElementById('patientModalTitle').innerHTML = '<i class="fas fa-user-plus"></i> Add Patient';
+  document.getElementById('ptName').value   = '';
+  document.getElementById('ptPhone').value  = '';
+  document.getElementById('ptAge').value    = '';
+  document.getElementById('ptGender').value = '';
+  document.getElementById('ptAddress').value= '';
+  document.getElementById('ptId').value     = '';
+  openModal('patientModal');
+}
+
+function savePatient() {
+  const name  = document.getElementById('ptName').value.trim();
+  const phone = document.getElementById('ptPhone').value.trim();
+  if (!name || !phone) { alert('Name and phone are required'); return; }
+  const id = document.getElementById('ptId').value;
+  const data = {
+    name, phone,
+    age:     document.getElementById('ptAge').value,
+    gender:  document.getElementById('ptGender').value,
+    address: document.getElementById('ptAddress').value,
+    createdAt: new Date().toISOString()
+  };
+  if (id) {
+    const idx = customers.findIndex(c => c.id === id);
+    if (idx !== -1) customers[idx] = {...customers[idx], ...data};
+  } else {
+    data.id = Date.now().toString();
+    customers.push(data);
+  }
+  localStorage.setItem('meetCustomers', JSON.stringify(customers));
+  closeModal('patientModal');
+  loadCustomersTable();
+}
+
+function deletePatient(id) {
+  if (!confirm('Delete this patient record?')) return;
+  customers = customers.filter(c => c.id !== id);
+  localStorage.setItem('meetCustomers', JSON.stringify(customers));
+  loadCustomersTable();
+}
+
+/* ── SERVICES CRUD ────────────────────────────────────────────── */
+function openAddService() {
+  document.getElementById('serviceModalTitle').innerHTML = '<i class="fas fa-plus"></i> Add Service';
+  document.getElementById('svcName').value  = '';
+  document.getElementById('svcPrice').value = 0;
+  document.getElementById('svcCost').value  = 0;
+  document.getElementById('svcId').value    = '';
+  openModal('serviceModal');
+}
+
+function openEditService(id) {
+  const s = services.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('serviceModalTitle').innerHTML = '<i class="fas fa-edit"></i> Edit Service';
+  document.getElementById('svcName').value  = s.name;
+  document.getElementById('svcPrice').value = s.price;
+  document.getElementById('svcCost').value  = s.cost;
+  document.getElementById('svcId').value    = s.id;
+  openModal('serviceModal');
+}
+
+function saveService() {
+  const name  = document.getElementById('svcName').value.trim();
+  const price = parseFloat(document.getElementById('svcPrice').value) || 0;
+  const cost  = parseFloat(document.getElementById('svcCost').value)  || 0;
+  if (!name) { alert('Service name is required'); return; }
+  const id = document.getElementById('svcId').value;
+  if (id) {
+    const idx = services.findIndex(s => s.id === id);
+    if (idx !== -1) services[idx] = {...services[idx], name, price, cost};
+  } else {
+    services.push({id: Date.now().toString(), name, price, cost});
+  }
+  localStorage.setItem('meetServices', JSON.stringify(services));
+  closeModal('serviceModal');
+  loadServicesTable();
+}
+
+function deleteService(id) {
+  if (!confirm('Delete this service?')) return;
+  services = services.filter(s => s.id !== id);
+  localStorage.setItem('meetServices', JSON.stringify(services));
+  loadServicesTable();
+}
+
+/* ── DELETE BILL ──────────────────────────────────────────────── */
+function deleteBill(id) {
+  if (!confirm('Delete this bill permanently?')) return;
+  bills = bills.filter(b => b.id !== id);
+  localStorage.setItem('meetBills', JSON.stringify(bills));
+  updateSidebarStats();
+  renderBills();
+}
+
+/* ── SETTINGS SAVE ────────────────────────────────────────────── */
+function saveSettings() {
+  hospitals = document.getElementById('hospitalList').value.split('\n').map(h => h.trim()).filter(Boolean);
+  settings = {
+    businessName:    document.getElementById('businessName').value,
+    businessPhone:   document.getElementById('businessPhone').value,
+    businessEmail:   document.getElementById('businessEmail').value,
+    businessAddress: document.getElementById('businessAddress').value,
+    gstNumber:       document.getElementById('gstNumber').value,
+    taxRate:         parseFloat(document.getElementById('taxRate').value) || 0,
+    currency:        '₹',
+    footerNote:      document.getElementById('footerNote').value,
+    terms:           document.getElementById('terms').value,
+    upiId:           document.getElementById('upiId').value,
+    payeeName:       document.getElementById('payeeName').value
+  };
+  localStorage.setItem('meetSettings', JSON.stringify(settings));
+  localStorage.setItem('meetHospitals', JSON.stringify(hospitals));
+  updateHospitalDropdown();
+  alert('Settings saved!');
+}
+
+function resetSettings() {
+  if (!confirm('Reset to defaults?')) return;
+  localStorage.removeItem('meetSettings');
+  localStorage.removeItem('meetHospitals');
+  settings = {
+    businessName:    "Meet Digital X-Ray Services",
+    businessPhone:   "+91 75672 62177",
+    businessEmail:   "meetdigitalxrayservice@gmail.com",
+    businessAddress: "Nr.Hathi Baug, Nava Bazar, Karjan Dist.Vadodara-391240",
+    gstNumber:       "", taxRate: 0, currency: '₹',
+    footerNote:      "For any queries, please contact us. Thank you!",
+    terms:           "1. Reports will be available after 2 hours.\n2. Digital reports sent via WhatsApp/Email.\n3. Original films must be collected within 7 days.\n4. Please bring this bill for report collection.",
+    upiId: "", payeeName: "Meet Digital X-Ray Services"
+  };
+  hospitals = ["SHAURYA HOSPITAL","Agam hospital","KRISHNA GENERAL HOSPITAL","Aarogyam Orthopedic & Women's Hospital"];
+  renderSettings();
+}
+
+function clearAllData() {
+  if (!confirm('WARNING: This deletes ALL bills, patients, services and signatures. This cannot be undone!')) return;
+  localStorage.clear();
+  bills = []; customers = []; signatures = [];
+  services = [
+    {id:'1',name:"X-RAY CHEST PA VIEW",price:0,cost:0},
+    {id:'2',name:"X-RAY ABDOMEN AP VIEW",price:0,cost:0},
+    {id:'3',name:"X-RAY SKULL AP & LAT",price:0,cost:0},
+    {id:'4',name:"X-RAY PELVIS AP VIEW",price:0,cost:0},
+    {id:'5',name:"X-RAY C-SPINE AP & LAT",price:0,cost:0},
+    {id:'6',name:"X-RAY L-SPINE AP & LAT",price:0,cost:0},
+    {id:'7',name:"X-RAY KNEE AP & LAT",price:0,cost:0},
+    {id:'8',name:"X-RAY SHOULDER AP VIEW",price:0,cost:0},
+    {id:'9',name:"X-RAY WRIST AP & LAT",price:0,cost:0},
+    {id:'10',name:"X-RAY ANKLE AP & LAT",price:0,cost:0},
+    {id:'11',name:"X-RAY FOOT AP & LAT",price:0,cost:0},
+    {id:'12',name:"X-RAY HAND AP & LAT",price:0,cost:0},
+    {id:'13',name:"X-RAY ELBOW AP & LAT",price:0,cost:0},
+    {id:'14',name:"X-RAY HIP AP VIEW",price:0,cost:0},
+    {id:'15',name:"X-RAY RIBS AP VIEW",price:0,cost:0},
+    {id:'16',name:"Other X-Ray Service",price:0,cost:0}
+  ];
+  updateSidebarStats();
+  navigate('dashboard');
+  alert('All data cleared.');
+}
+
+/* ── FILTER ───────────────────────────────────────────────────── */
+function toggleFilter() {
+  document.getElementById('filterBar')?.classList.toggle('show');
+}
+
+function applyFilter() {
+  const from   = document.getElementById('filterFrom').value;
+  const to     = document.getElementById('filterTo').value;
+  const status = document.getElementById('filterStatus').value;
+  let filtered = [...bills].reverse();
+  if (from) filtered = filtered.filter(b => b.date >= from);
+  if (to)   filtered = filtered.filter(b => b.date <= to);
+  if (status === 'paid')    filtered = filtered.filter(b => b.balance <= 0);
+  if (status === 'pending') filtered = filtered.filter(b => b.balance > 0);
+  document.getElementById('billsBody').innerHTML = filtered.length
+    ? filtered.map(billRowFull).join('')
+    : '<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--text-3);">No bills match filter</td></tr>';
+}
+
+function clearFilter() {
+  document.getElementById('filterFrom').value   = '';
+  document.getElementById('filterTo').value     = '';
+  document.getElementById('filterStatus').value = '';
+  renderBills();
+}
+
+/* ── HOSPITAL DROPDOWN ────────────────────────────────────────── */
+function updateHospitalDropdown() {
+  const sel = document.getElementById('hospitalDoctor');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Select Hospital/Doctor</option>'
+    + hospitals.map(h => `<option value="${h}">${h}</option>`).join('')
+    + '<option value="Other">Other (Specify)</option>';
+}
+
+/* ── EXPORT / IMPORT ──────────────────────────────────────────── */
+function exportData() {
+  const data = {bills, customers, services, signatures, settings, hospitals, exportDate: new Date().toISOString()};
+  const uri  = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2));
+  const a    = document.createElement('a');
+  a.href     = uri;
+  a.download = `meet-xray-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+}
+
+function importData() { document.getElementById('importFileInput').click(); }
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!confirm('This will overwrite current data. Continue?')) return;
+      if (data.bills)      { bills = data.bills;           localStorage.setItem('meetBills', JSON.stringify(bills)); }
+      if (data.customers)  { customers = data.customers;   localStorage.setItem('meetCustomers', JSON.stringify(customers)); }
+      if (data.services)   { services = data.services;     localStorage.setItem('meetServices', JSON.stringify(services)); }
+      if (data.signatures) { signatures = data.signatures; localStorage.setItem('meetSignatures', JSON.stringify(signatures)); }
+      if (data.settings)   { settings = data.settings;     localStorage.setItem('meetSettings', JSON.stringify(settings)); }
+      if (data.hospitals)  { hospitals = data.hospitals;   localStorage.setItem('meetHospitals', JSON.stringify(hospitals)); }
+      updateSidebarStats();
+      navigate('dashboard');
+      alert('Data restored successfully!');
+    } catch(err) { alert('Invalid backup file'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function exportExcel() {
+  const ws = XLSX.utils.json_to_sheet(bills.map(b => ({
+    'Invoice No': b.invoiceNumber,
+    'Date': b.date,
+    'Patient Name': b.customerName,
+    'Phone': b.customerPhone,
+    'Hospital/Doctor': b.hospitalDoctor || '',
+    'Services': b.services.map(s => s.customName || s.name).join(', '),
+    'Subtotal': b.subtotal,
+    'Discount': b.discount,
+    'Tax': b.taxAmount,
+    'Total': b.total,
+    'Advance': b.advance,
+    'Balance': b.balance,
+    'Payment': b.paymentMethod,
+    'Status': b.balance <= 0 ? 'Paid' : 'Pending'
+  })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Bills');
+  XLSX.writeFile(wb, `meet-xray-bills-${new Date().toISOString().split('T')[0]}.xlsx`);
+}
+
+/* ── THEME ────────────────────────────────────────────────────── */
+function applyTheme() {
+  const blue = {primary:'#1a56db', dark:'#1344b0'};
+  document.documentElement.style.setProperty('--primary', blue.primary);
+  document.documentElement.style.setProperty('--primary-dark', blue.dark);
+  document.documentElement.style.setProperty('--shadow-blue', `0 4px 16px ${blue.primary}44`);
+}
+
+function toggleDark() {
+  isDark = !isDark;
+  localStorage.setItem('meetDark', isDark);
+  document.body.classList.toggle('dark', isDark);
+  document.getElementById('darkLabel').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+}
+
+/* ── HELPERS ──────────────────────────────────────────────────── */
+function fmt(n)  { return (n || 0).toLocaleString('en-IN'); }
+function esc(s)  { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function updateSidebarStats() {
+  const today = new Date().toISOString().split('T')[0];
+  const rev   = bills.reduce((s,b) => s + b.total, 0);
+  const prof  = bills.reduce((s,b) => s + (b.profit || b.total * 0.4), 0);
+  document.getElementById('statBills').textContent   = bills.length;
+  document.getElementById('statToday').textContent   = bills.filter(b => b.date === today).length;
+  document.getElementById('statRevenue').textContent = '₹' + fmt(rev);
+  document.getElementById('statProfit').textContent  = '₹' + fmt(Math.round(prof));
+}
+</script>
+</body>
+</html>
